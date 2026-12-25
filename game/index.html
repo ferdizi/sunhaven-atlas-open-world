@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunhaven Atlas — Open World Archipelago</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b3d5c;
+    font-family: "Trebuchet MS", Verdana, sans-serif; color: #fff8e7; }
+  #world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { position: absolute; background: rgba(24, 38, 54, 0.88); border: 3px solid #ffd166;
+    border-radius: 14px; padding: 10px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  #hero-panel { left: 14px; top: 12px; width: 300px; }
+  #hero-panel h1 { font-size: 26px; letter-spacing: .5px; color: #ffd166; line-height: 1.05; }
+  #hero-panel .sub { font-size: 13px; color: #bfe3ff; margin: 2px 0 8px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: bold; margin-top: 4px; }
+  .bar-row .tag { width: 74px; }
+  .bar { flex: 1; height: 14px; background: #12202f; border: 2px solid #0a141f; border-radius: 8px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 6px; }
+  #hp-fill { width: 82%; background: linear-gradient(90deg,#ff5d73,#ff9e6d); }
+  #st-fill { width: 64%; background: linear-gradient(90deg,#2ee6a8,#b8f26d); }
+  #xp-fill { width: 47%; background: linear-gradient(90deg,#4cc9f0,#b388ff); }
+  #purse-row { display: flex; gap: 14px; margin-top: 8px; font-size: 15px; font-weight: bold; }
+  #objective-banner { left: 50%; top: 12px; transform: translateX(-50%); text-align: center;
+    min-width: 430px; padding: 8px 22px; }
+  #objective-banner .kicker { font-size: 12px; letter-spacing: 3px; color: #8be9fd; font-weight: bold; }
+  #objective-text { font-size: 21px; font-weight: bold; color: #ffffff; }
+  #objective-dist { font-size: 14px; color: #ffd166; font-weight: bold; }
+  #map-panel { right: 14px; top: 12px; width: 252px; text-align: center; }
+  #map-panel .map-title { font-size: 15px; font-weight: bold; color: #ffd166; letter-spacing: 1px; }
+  #minimap-canvas { width: 224px; height: 160px; border-radius: 10px; border: 2px solid #0a141f; margin-top: 6px; }
+  #clock-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-top: 6px; }
+  #quest-board { left: 14px; bottom: 14px; width: 330px; }
+  #quest-board h2 { font-size: 18px; color: #ffd166; margin-bottom: 6px; }
+  .quest-line { display: flex; justify-content: space-between; font-size: 14.5px; padding: 3px 0;
+    border-bottom: 1px dashed rgba(255,209,102,.35); }
+  .quest-line.done { color: #8be9a8; }
+  .quest-line.active { color: #ffffff; font-weight: bold; }
+  .quest-line .reward { color: #ffd166; font-weight: bold; }
+  #landmark-panel { right: 14px; bottom: 14px; width: 268px; }
+  #landmark-panel h2 { font-size: 17px; color: #ffd166; margin-bottom: 5px; }
+  .landmark-line { display: flex; justify-content: space-between; font-size: 14.5px; padding: 2.5px 0; }
+  .landmark-line b { color: #8be9fd; }
+  #hotbar { left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; padding: 9px 12px; }
+  .slot { width: 58px; height: 58px; border-radius: 10px; background: #22374d; border: 2px solid #46617e;
+    text-align: center; font-size: 11px; font-weight: bold; padding-top: 5px; line-height: 1.25; }
+  .slot .icon { font-size: 22px; display: block; }
+  .slot.selected { border-color: #ffd166; background: #3a4a2a; }
+  #controls-strip { left: 50%; bottom: 92px; transform: translateX(-50%); font-size: 13.5px;
+    font-weight: bold; padding: 6px 16px; white-space: nowrap; }
+  #toast { left: 50%; top: 118px; transform: translateX(-50%); font-size: 19px; font-weight: bold;
+    color: #123; background: #ffd166; border-color: #fff3c4; display: none; }
+  #chart-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(6, 24, 38, 0.55); }
+  #chart-card { background: #f7e8bd; color: #4a2f16; border: 6px solid #8a5a2b; border-radius: 18px;
+    padding: 16px 20px; width: 880px; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+  #chart-card h2 { font-size: 30px; text-align: center; letter-spacing: 1px; }
+  #chart-card .chart-sub { text-align: center; font-size: 15px; font-weight: bold; margin-bottom: 8px; }
+  #chart-canvas { width: 828px; height: 470px; border-radius: 12px; border: 3px solid #8a5a2b; }
+  #dialogue-box { left: 50%; bottom: 168px; transform: translateX(-50%); width: 560px; display: none; }
+  #dialogue-name { font-size: 16px; font-weight: bold; color: #ffd166; }
+  #dialogue-text { font-size: 17px; margin-top: 2px; }
+</style>
+</head>
+<body>
+<canvas id="world-canvas" width="1280" height="800"></canvas>
+
+<section class="panel" id="hero-panel">
+  <h1>☀ SUNHAVEN ATLAS</h1>
+  <div class="sub">Open-world archipelago · Mira the Cartographer · Lv 7</div>
+  <div class="bar-row"><span class="tag">❤ Health</span><div class="bar"><div id="hp-fill"></div></div><span>82/100</span></div>
+  <div class="bar-row"><span class="tag">⚡ Stamina</span><div class="bar"><div id="st-fill"></div></div><span>64/100</span></div>
+  <div class="bar-row"><span class="tag">★ Explorer</span><div class="bar"><div id="xp-fill"></div></div><span>47%</span></div>
+  <div id="purse-row"><span>● 1,240 gold</span><span>◆ 9 gems</span><span>⚷ 2 keys</span><span>bread ×5</span></div>
+</section>
+
+<section class="panel" id="objective-banner">
+  <div class="kicker">◆ MAIN QUEST ◆</div>
+  <div id="objective-text">Light the Beacon of Gull Rock</div>
+  <div id="objective-dist">Follow the golden route · 212 m north-east</div>
+</section>
+
+<section class="panel" id="map-panel">
+  <div class="map-title">▦ SUNHAVEN CHART · N ↑</div>
+  <canvas id="minimap-canvas" width="448" height="320"></canvas>
+  <div id="clock-row"><span id="clock-label">☀ Day 3 · 10:24</span><span id="weather-label">☀ Breeze</span></div>
+</section>
+
+<section class="panel" id="quest-board">
+  <h2>★ QUEST BOARD — Port Solace</h2>
+  <div class="quest-line done"><span>✔ Chart the southern shore</span><span class="reward">+80g</span></div>
+  <div class="quest-line done"><span>✔ Deliver crates to the market</span><span class="reward">+60g</span></div>
+  <div class="quest-line active"><span>▶ Light the Beacon of Gull Rock</span><span class="reward">+250g</span></div>
+  <div class="quest-line"><span>○ Race the cart to Ember Farm</span><span class="reward">+120g</span></div>
+  <div class="quest-line"><span>○ Dive for the Sunken Bell</span><span class="reward">+400g</span></div>
+  <div class="quest-line"><span>○ Befriend the volcano hermit</span><span class="reward">+180g</span></div>
+</section>
+
+<section class="panel" id="landmark-panel">
+  <h2>✦ NEARBY LANDMARKS</h2>
+  <div id="landmark-lines"></div>
+</section>
+
+<div class="panel" id="controls-strip">WASD / click move · Shift sprint · E talk / board boat, cart, balloon · M chart · F lantern · Space hop · swim the bays</div>
+
+<nav class="panel" id="hotbar">
+  <div class="slot selected"><span class="icon">✦</span>Compass</div>
+  <div class="slot"><span class="icon">▦</span>Chart</div>
+  <div class="slot"><span class="icon">☼</span>Lantern</div>
+  <div class="slot"><span class="icon">⚓</span>Rod</div>
+  <div class="slot"><span class="icon">◆</span>Pick</div>
+  <div class="slot"><span class="icon">▲</span>Kite</div>
+  <div class="slot"><span class="icon">●</span>Bread ×5</div>
+</nav>
+
+<div class="panel" id="toast">★ Quest complete! +250 gold · Beacon lit ★</div>
+
+<section class="panel" id="dialogue-box">
+  <div id="dialogue-name">Captain Brine — harbour master</div>
+  <div id="dialogue-text">“Take my sailboat, Mira. Gull Rock is due north-east — mind the reef, and light that beacon before dusk!”</div>
+</section>
+
+<div id="chart-overlay">
+  <div id="chart-card">
+    <h2>▦ THE SUNHAVEN ATLAS</h2>
+    <div class="chart-sub">Five islands · golden route to the active quest · press M to close</div>
+    <canvas id="chart-canvas" width="1104" height="627"></canvas>
+  </div>
+</div>
+
+<script type="module" src="src/main-game-loop.js"></script>
+</body>
+</html>
